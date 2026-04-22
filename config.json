@@ -1,0 +1,20 @@
+{
+  "keywords": [
+    "자동화"
+  ],
+  "accounts": {
+    "instagram": [],
+    "twitter": [],
+    "tiktok": []
+  },
+  "schedule_minutes": 60,
+  "max_results_per_platform": 200,
+  "api_keys": {
+    "twitter_bearer_token": "",
+    "youtube_api_key": ""
+  },
+  "instagram": {
+    "username": "pricepride",
+    "password": "(King1101)"
+  }
+}

@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNS Crawler Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #09090b; --s1: #111113; --s2: #18181b; --s3: #27272a;
+  --border: #3f3f46; --text: #e4e4e7; --muted: #71717a;
+  --yt: #ff2d2d; --ig: #e1306c; --tw: #1d9bf0; --tk: #010101;
+  --green: #22c55e; --amber: #f59e0b; --blue: #3b82f6;
+  --r: 12px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; min-height:100vh; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width:5px; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+/* Layout */
+.sidebar {
+  width:220px; background:var(--s1); border-right:1px solid var(--border);
+  position:fixed; top:0; left:0; height:100vh; padding:20px 0;
+  display:flex; flex-direction:column;
+}
+.sidebar-logo { padding:0 18px 20px; border-bottom:1px solid var(--border); }
+.sidebar-logo h1 { font-size:16px; font-weight:800; color:var(--text); }
+.sidebar-logo p { font-size:11px; color:var(--muted); margin-top:2px; }
+.sidebar-logo .dot { width:8px; height:8px; border-radius:50%; background:var(--green);
+  display:inline-block; margin-right:5px; animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+.nav-item {
+  display:flex; align-items:center; gap:10px; padding:10px 18px;
+  cursor:pointer; font-size:13px; color:var(--muted);
+  transition:all 0.15s; text-decoration:none;
+}
+.nav-item:hover, .nav-item.active { background:var(--s2); color:var(--text); }
+.nav-item .nav-icon { font-size:16px; }
+.nav-section { font-size:10px; color:var(--muted); padding:14px 18px 4px;
+  letter-spacing:1px; text-transform:uppercase; }
+
+.platform-badge {
+  display:flex; align-items:center; gap:8px; padding:8px 18px;
+  font-size:12px; cursor:pointer;
+}
+.pbadge { width:8px; height:8px; border-radius:2px; flex-shrink:0; }
+
+.main { margin-left:220px; min-height:100vh; }
+
+/* Header */
+.topbar {
+  background:rgba(9,9,11,0.9); border-bottom:1px solid var(--border);
+  padding:14px 28px; display:flex; align-items:center;
+  justify-content:space-between; position:sticky; top:0; z-index:50;
+  backdrop-filter:blur(10px);
+}
+.topbar h2 { font-size:16px; font-weight:600; }
+.topbar-right { display:flex; gap:10px; align-items:center; }
+
+.btn {
+  padding:8px 16px; border-radius:8px; font-size:13px;
+  font-family:inherit; font-weight:500; cursor:pointer;
+  border:1px solid var(--border); transition:all 0.15s;
+}
+.btn-primary { background:linear-gradient(135deg,#7c3aed,#6d28d9); color:#fff; border:none; }
+.btn-green { background:linear-gradient(135deg,#16a34a,#15803d); color:#fff; border:none; }
+.btn-ghost { background:transparent; color:var(--muted); }
+.btn-ghost:hover { color:var(--text); border-color:var(--border); }
+.btn:hover { opacity:0.85; }
+.btn:disabled { opacity:0.4; cursor:not-allowed; }
+
+/* Content */
+.content { padding:24px 28px; }
+
+/* Stats grid */
+.stats-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:24px; }
+.stat-card {
+  background:var(--s2); border:1px solid var(--border); border-radius:var(--r);
+  padding:18px; transition:border-color 0.2s;
+}
+.stat-card:hover { border-color:var(--blue); }
+.stat-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; }
+.stat-value { font-size:26px; font-weight:800; margin-top:6px; }
+.stat-sub { font-size:11px; color:var(--muted); margin-top:2px; }
+.yt-color { color:var(--yt); }
+.ig-color { color:var(--ig); }
+.tw-color { color:var(--tw); }
+.tk-color { color:#aaa; }
+
+/* Platform selector */
+.platform-row { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+.p-btn {
+  padding:6px 14px; border-radius:20px; font-size:12px; font-weight:600;
+  cursor:pointer; border:1px solid var(--border); background:var(--s2);
+  color:var(--muted); transition:all 0.15s;
+}
+.p-btn.active { color:#fff; border-color:transparent; }
+.p-btn.yt.active  { background:var(--yt); }
+.p-btn.ig.active  { background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af); }
+.p-btn.tw.active  { background:var(--tw); }
+.p-btn.tk.active  { background:#555; }
+.p-btn.all.active { background:linear-gradient(135deg,#7c3aed,#3b82f6); }
+
+/* Results table */
+.table-wrap {
+  background:var(--s2); border:1px solid var(--border);
+  border-radius:var(--r); overflow:hidden;
+}
+.table-header {
+  padding:14px 18px; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.search-input {
+  background:var(--s3); border:1px solid var(--border); color:var(--text);
+  font-family:inherit; font-size:13px; padding:8px 12px; border-radius:8px;
+  outline:none; width:200px; transition:border-color 0.2s;
+}
+.search-input:focus { border-color:var(--blue); }
+
+table { width:100%; border-collapse:collapse; font-size:13px; }
+thead th {
+  text-align:left; padding:10px 14px; font-size:11px; color:var(--muted);
+  text-transform:uppercase; letter-spacing:0.5px; border-bottom:1px solid var(--border);
+  background:var(--s1);
+}
+tbody tr { border-bottom:1px solid rgba(63,63,70,0.5); transition:background 0.1s; }
+tbody tr:hover { background:rgba(63,63,70,0.2); }
+tbody td { padding:10px 14px; vertical-align:middle; max-width:220px; }
+.cell-clip { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* Platform chip */
+.chip {
+  display:inline-block; padding:2px 8px; border-radius:10px;
+  font-size:10px; font-weight:700; white-space:nowrap;
+}
+.chip-yt { background:rgba(255,45,45,0.15); color:var(--yt); }
+.chip-ig { background:rgba(225,48,108,0.15); color:var(--ig); }
+.chip-tw { background:rgba(29,155,240,0.15); color:var(--tw); }
+.chip-tk { background:rgba(255,255,255,0.1); color:#ddd; }
+
+/* Thumb */
+.thumb { width:54px; height:36px; object-fit:cover; border-radius:5px;
+  background:var(--s3); display:block; }
+
+/* Stats indicator */
+.stat-inline {
+  display:flex; gap:8px; font-size:11px; color:var(--muted);
+}
+.stat-inline span { display:flex; align-items:center; gap:3px; }
+
+/* Config panel */
+.config-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.form-group { margin-bottom:14px; }
+.form-label { font-size:12px; color:var(--muted); margin-bottom:5px; display:block; }
+.form-input {
+  width:100%; background:var(--s3); border:1px solid var(--border); color:var(--text);
+  font-family:inherit; font-size:13px; padding:9px 12px; border-radius:8px; outline:none;
+}
+.form-input:focus { border-color:var(--blue); }
+textarea.form-input { resize:vertical; min-height:90px; line-height:1.6; }
+
+/* Tab system */
+.tabs { display:flex; gap:2px; border-bottom:1px solid var(--border); margin-bottom:22px; }
+.tab { padding:10px 18px; font-size:13px; cursor:pointer; color:var(--muted);
+  border-bottom:2px solid transparent; transition:all 0.15s; }
+.tab.active { color:var(--text); border-bottom-color:var(--blue); }
+
+/* Log table */
+.log-row { display:flex; gap:10px; align-items:flex-start; padding:8px 0;
+  border-bottom:1px solid rgba(63,63,70,0.3); font-size:12px; }
+.log-time { color:var(--muted); width:140px; flex-shrink:0; }
+.log-ok { color:var(--green); }
+.log-error { color:var(--yt); }
+
+/* Schedule badge */
+.schedule-badge { display:flex; align-items:center; gap:8px; font-size:12px;
+  color:var(--muted); padding:6px 12px; background:var(--s2);
+  border:1px solid var(--border); border-radius:8px; }
+
+/* Animation */
+@keyframes spin { to{transform:rotate(360deg)} }
+.spinning { animation:spin 1s linear infinite; display:inline-block; }
+
+/* Responsive */
+@media(max-width:900px) {
+  .sidebar { display:none; }
+  .main { margin-left:0; }
+  .stats-grid { grid-template-columns:repeat(2,1fr); }
+  .config-grid { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <h1>📡 SNS Crawler</h1>
+    <p><span class="dot"></span>실시간 모니터링</p>
+  </div>
+
+  <div class="nav-section">메뉴</div>
+  <div class="nav-item active" onclick="showTab('dashboard')">
+    <span class="nav-icon">📊</span> 대시보드
+  </div>
+  <div class="nav-item" onclick="showTab('results')">
+    <span class="nav-icon">📋</span> 수집 결과
+  </div>
+  <div class="nav-item" onclick="showTab('logs')">
+    <span class="nav-icon">📜</span> 크롤링 로그
+  </div>
+  <div class="nav-item" onclick="showTab('settings')">
+    <span class="nav-icon">⚙️</span> 설정
+  </div>
+
+  <div class="nav-section" style="margin-top:auto;">플랫폼 현황</div>
+  <div class="platform-badge">
+    <div class="pbadge" style="background:var(--yt)"></div>
+    <span style="font-size:12px;color:var(--muted)">YouTube</span>
+    <span style="margin-left:auto;font-size:12px;color:var(--muted)" id="sb-yt">-</span>
+  </div>
+  <div class="platform-badge">
+    <div class="pbadge" style="background:var(--ig)"></div>
+    <span style="font-size:12px;color:var(--muted)">Instagram</span>
+    <span style="margin-left:auto;font-size:12px;color:var(--muted)" id="sb-ig">-</span>
+  </div>
+  <div class="platform-badge">
+    <div class="pbadge" style="background:var(--tw)"></div>
+    <span style="font-size:12px;color:var(--muted)">Twitter/X</span>
+    <span style="margin-left:auto;font-size:12px;color:var(--muted)" id="sb-tw">-</span>
+  </div>
+  <div class="platform-badge">
+    <div class="pbadge" style="background:#888"></div>
+    <span style="font-size:12px;color:var(--muted)">TikTok</span>
+    <span style="margin-left:auto;font-size:12px;color:var(--muted)" id="sb-tk">-</span>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <!-- Topbar -->
+  <div class="topbar">
+    <div>
+      <h2 id="pageTitle">📊 대시보드</h2>
+    </div>
+    <div class="topbar-right">
+      <div class="schedule-badge" id="scheduleBadge">
+        ⏱ 자동: 60분마다
+      </div>
+      <button class="btn btn-ghost" id="sheetsBtn" onclick="exportSheets()" title="Google Sheets로 내보내기">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="vertical-align:middle;margin-right:4px"><rect x="3" y="3" width="18" height="18" rx="2" fill="#0F9D58"/><path d="M7 8h10M7 12h10M7 16h6" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Sheets 저장
+      </button>
+      <button class="btn btn-ghost" id="sheetsOpenBtn" onclick="openSheets()" style="display:none;color:#0F9D58;border-color:#0F9D58;" title="Google Sheets 열기">
+        📊 Sheets 열기↗
+      </button>
+      <button class="btn btn-primary" id="crawlBtn" onclick="triggerCrawl()">
+        🕷 지금 크롤링
+      </button>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div class="content" id="tab-dashboard">
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">전체 수집</div>
+        <div class="stat-value" id="stat-total">-</div>
+        <div class="stat-sub">누적 포스트</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">YouTube</div>
+        <div class="stat-value yt-color" id="stat-yt">-</div>
+        <div class="stat-sub">영상</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Instagram</div>
+        <div class="stat-value ig-color" id="stat-ig">-</div>
+        <div class="stat-sub">포스트</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Twitter/X</div>
+        <div class="stat-value tw-color" id="stat-tw">-</div>
+        <div class="stat-sub">트윗</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">TikTok</div>
+        <div class="stat-value tk-color" id="stat-tk">-</div>
+        <div class="stat-sub">영상</div>
+      </div>
+    </div>
+
+    <!-- Platform selector + recent results -->
+    <div class="table-wrap">
+      <div class="table-header">
+        <div style="font-size:14px;font-weight:600;">최근 수집 결과</div>
+        <div class="platform-row" id="filterRow">
+          <div class="p-btn all active" data-plat="" onclick="filterPlatform(this,'')">전체</div>
+          <div class="p-btn yt" data-plat="YouTube" onclick="filterPlatform(this,'YouTube')">▶ YouTube</div>
+          <div class="p-btn ig" data-plat="Instagram" onclick="filterPlatform(this,'Instagram')">📷 Instagram</div>
+          <div class="p-btn tw" data-plat="Twitter/X" onclick="filterPlatform(this,'Twitter/X')">𝕏 Twitter</div>
+          <div class="p-btn tk" data-plat="TikTok" onclick="filterPlatform(this,'TikTok')">♪ TikTok</div>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table id="resultsTable">
+          <thead>
+            <tr>
+              <th>플랫폼</th>
+              <th>썸네일</th>
+              <th style="min-width:200px">제목</th>
+              <th>작성자</th>
+              <th>키워드</th>
+              <th>통계</th>
+              <th>게시일</th>
+              <th>링크</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td colspan="8" style="text-align:center;padding:40px;color:var(--muted)">
+              🕷 크롤링 버튼을 클릭하여 데이터를 수집하세요
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="pagination" style="padding:12px 18px; border-top:1px solid var(--border);
+           display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+        <span id="pageInfo" style="color:var(--muted)"></span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-ghost" style="padding:5px 10px;" onclick="changePage(-1)">← 이전</button>
+          <button class="btn btn-ghost" style="padding:5px 10px;" onclick="changePage(1)">다음 →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results (full page) -->
+  <div class="content" id="tab-results" style="display:none">
+    <div class="table-wrap">
+      <div class="table-header">
+        <div style="font-size:14px;font-weight:600;">전체 수집 데이터</div>
+        <input class="search-input" id="keywordSearch" placeholder="키워드 검색..."
+               oninput="debounceSearch()">
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>플랫폼</th><th>썸네일</th><th>제목/내용</th><th>작성자</th>
+              <th>키워드</th><th>좋아요</th><th>댓글</th><th>게시일</th><th>링크</th>
+            </tr>
+          </thead>
+          <tbody id="fullTableBody">
+            <tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted)">
+              데이터 없음
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logs -->
+  <div class="content" id="tab-logs" style="display:none">
+    <div class="table-wrap" style="padding:20px;">
+      <div style="font-size:14px;font-weight:600;margin-bottom:16px;">크롤링 기록</div>
+      <div id="logList"><p style="color:var(--muted)">기록 없음</p></div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="content" id="tab-settings" style="display:none">
+    <div style="max-width:700px;">
+      <div class="table-wrap" style="padding:24px; margin-bottom:16px;">
+        <div style="font-size:14px;font-weight:600;margin-bottom:18px;">⚙️ 크롤러 설정</div>
+        <div class="config-grid">
+          <div>
+            <div class="form-group">
+              <label class="form-label">검색 키워드 (줄바꿈으로 구분)</label>
+              <textarea class="form-input" id="cfgKeywords" rows="5"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">자동 크롤링 주기 (분)</label>
+              <input class="form-input" id="cfgSchedule" type="number" min="5" value="60">
+            </div>
+            <div class="form-group">
+              <label class="form-label">플랫폼당 최대 수집 수</label>
+              <input class="form-input" id="cfgMaxResults" type="number" min="5" max="50" value="20">
+            </div>
+          </div>
+          <div>
+            <div class="form-group">
+              <label class="form-label">Twitter Bearer Token (선택)</label>
+              <input class="form-input" id="cfgTwitter" type="password" placeholder="AAAA...">
+              <small style="color:var(--muted);font-size:11px;">없어도 기본 크롤링 작동</small>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Instagram 아이디 (선택 — 더 많은 데이터)</label>
+              <input class="form-input" id="cfgIgUser" placeholder="username">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Instagram 비밀번호</label>
+              <input class="form-input" id="cfgIgPass" type="password" placeholder="password">
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:8px;" onclick="saveConfig()">
+          💾 설정 저장
+        </button>
+      </div>
+
+      <div class="table-wrap" style="padding:24px;">
+        <div style="font-size:14px;font-weight:600;margin-bottom:12px;">🗑 데이터 관리</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-ghost" onclick="deleteData('YouTube')">YouTube 삭제</button>
+          <button class="btn btn-ghost" onclick="deleteData('Instagram')">Instagram 삭제</button>
+          <button class="btn btn-ghost" onclick="deleteData('Twitter/X')">Twitter 삭제</button>
+          <button class="btn btn-ghost" onclick="deleteData('TikTok')">TikTok 삭제</button>
+          <button class="btn" style="background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.3);"
+                  onclick="deleteData('')">⚠ 전체 삭제</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div><!-- /main -->
+
+<script>
+const API = 'http://localhost:5051';
+let currentPage = 1;
+let currentPlatform = '';
+let currentKeyword = '';
+let searchTimer = null;
+
+// ── Tab navigation ───────────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('[id^="tab-"]').forEach(el => el.style.display = 'none');
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).style.display = 'block';
+  event.currentTarget.classList.add('active');
+  const titles = {dashboard:'📊 대시보드', results:'📋 수집 결과',
+                   logs:'📜 크롤링 로그', settings:'⚙️ 설정'};
+  document.getElementById('pageTitle').textContent = titles[name] || name;
+  if (name === 'results') loadFullTable();
+  if (name === 'logs')    loadLogs();
+  if (name === 'settings') loadConfig();
+}
+
+// ── Status polling ───────────────────────────────────────────────────────────
+async function loadStatus() {
+  try {
+    const r = await fetch(API + '/api/status');
+    const d = await r.json();
+    const pc = d.platform_counts || {};
+    document.getElementById('stat-total').textContent = d.total_posts?.toLocaleString() || '0';
+    document.getElementById('stat-yt').textContent = (pc['YouTube'] || 0).toLocaleString();
+    document.getElementById('stat-ig').textContent = (pc['Instagram'] || 0).toLocaleString();
+    document.getElementById('stat-tw').textContent = (pc['Twitter/X'] || 0).toLocaleString();
+    document.getElementById('stat-tk').textContent = (pc['TikTok'] || 0).toLocaleString();
+    document.getElementById('sb-yt').textContent = pc['YouTube'] || 0;
+    document.getElementById('sb-ig').textContent = pc['Instagram'] || 0;
+    document.getElementById('sb-tw').textContent = pc['Twitter/X'] || 0;
+    document.getElementById('sb-tk').textContent = pc['TikTok'] || 0;
+    document.getElementById('scheduleBadge').textContent = `⏱ 자동: ${d.schedule_minutes}분마다`;
+
+    const btn = document.getElementById('crawlBtn');
+    if (d.running) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinning">⟳</span> 크롤링 중...';
+    } else {
+      btn.disabled = false;
+      btn.innerHTML = '🕷 지금 크롤링';
+    }
+  } catch (e) {
+    console.warn('Status fetch failed:', e);
+  }
+}
+
+// ── Trigger crawl ────────────────────────────────────────────────────────────
+async function triggerCrawl(platforms = null) {
+  const btn = document.getElementById('crawlBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinning">⟳</span> 시작 중...';
+  try {
+    await fetch(API + '/api/crawl', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({platforms})
+    });
+    setTimeout(loadStatus, 1500);
+    setTimeout(() => { loadStatus(); loadResults(); }, 8000);
+  } catch (e) {
+    alert('서버 연결 실패. app.py가 실행 중인지 확인해주세요.');
+    btn.disabled = false;
+    btn.innerHTML = '🕷 지금 크롤링';
+  }
+}
+
+// ── Load results table ────────────────────────────────────────────────────────
+async function loadResults() {
+  try {
+    const params = new URLSearchParams({
+      page: currentPage, per_page: 50,
+      platform: currentPlatform,
+      keyword: currentKeyword,
+    });
+    const r = await fetch(API + '/api/results?' + params);
+    const d = await r.json();
+    renderTable(d.results, 'tableBody');
+    document.getElementById('pageInfo').textContent =
+      `총 ${d.total.toLocaleString()}건 | 페이지 ${d.page}`;
+  } catch (e) {
+    console.warn('Results fetch failed:', e);
+  }
+}
+
+function renderTable(rows, tbodyId) {
+  const tbody = document.getElementById(tbodyId);
+  if (!rows || !rows.length) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--muted)">결과 없음</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(r => {
+    const chipClass = {YouTube:'chip-yt', Instagram:'chip-ig', 'Twitter/X':'chip-tw', TikTok:'chip-tk'}[r.platform] || '';
+    const thumb = r.thumbnail
+      ? `<img class="thumb" src="${esc(r.thumbnail)}" onerror="this.style.display='none'" loading="lazy">`
+      : '<div class="thumb"></div>';
+    const stats = [
+      r.likes    ? `❤ ${r.likes}` : '',
+      r.comments ? `💬 ${r.comments}` : '',
+      r.views    ? `👁 ${r.views}` : '',
+    ].filter(Boolean).join('&nbsp; ');
+    const date = r.published ? r.published.slice(0,10) : r.crawled_at?.slice(0,10) || '';
+    return `<tr>
+      <td><span class="chip ${chipClass}">${esc(r.platform)}</span></td>
+      <td>${thumb}</td>
+      <td class="cell-clip" style="max-width:220px" title="${esc(r.content)}">${esc(r.title || r.content?.slice(0,60) || '')}</td>
+      <td class="cell-clip" style="max-width:100px">${esc(r.author || '')}</td>
+      <td><span style="font-size:11px;color:var(--muted)">${esc(r.keyword || '')}</span></td>
+      <td style="font-size:11px;color:var(--muted);white-space:nowrap">${stats}</td>
+      <td style="font-size:11px;color:var(--muted);white-space:nowrap">${date}</td>
+      <td>${r.url ? `<a href="${esc(r.url)}" target="_blank" style="color:var(--blue);font-size:11px;">열기↗</a>` : ''}</td>
+    </tr>`;
+  }).join('');
+}
+
+function filterPlatform(el, plat) {
+  document.querySelectorAll('#filterRow .p-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  currentPlatform = plat;
+  currentPage = 1;
+  loadResults();
+}
+
+function changePage(dir) {
+  currentPage = Math.max(1, currentPage + dir);
+  loadResults();
+}
+
+// ── Full results table ────────────────────────────────────────────────────────
+async function loadFullTable() {
+  try {
+    const kw = document.getElementById('keywordSearch')?.value || '';
+    const params = new URLSearchParams({ page:1, per_page:100, keyword:kw });
+    const r = await fetch(API + '/api/results?' + params);
+    const d = await r.json();
+    renderTable(d.results, 'fullTableBody');
+  } catch(e) {}
+}
+
+function debounceSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadFullTable, 400);
+}
+
+// ── Logs ─────────────────────────────────────────────────────────────────────
+async function loadLogs() {
+  try {
+    const r = await fetch(API + '/api/status');
+    const d = await r.json();
+    const list = document.getElementById('logList');
+    if (!d.recent_logs?.length) {
+      list.innerHTML = '<p style="color:var(--muted)">기록 없음</p>';
+      return;
+    }
+    list.innerHTML = d.recent_logs.map(l => `
+      <div class="log-row">
+        <span class="log-time">${(l.time||'').slice(0,16).replace('T',' ')}</span>
+        <span class="${l.status==='ok'?'log-ok':'log-error'}">${l.status==='ok'?'✓':'✗'}</span>
+        <span style="color:var(--muted)">${esc(l.summary||'')}</span>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+// ── Config ────────────────────────────────────────────────────────────────────
+async function loadConfig() {
+  try {
+    const r = await fetch(API + '/api/config');
+    const d = await r.json();
+    document.getElementById('cfgKeywords').value = (d.keywords||[]).join('\n');
+    document.getElementById('cfgSchedule').value = d.schedule_minutes || 60;
+    document.getElementById('cfgMaxResults').value = d.max_results_per_platform || 20;
+    document.getElementById('cfgIgUser').value = d.instagram?.username || '';
+  } catch(e) {}
+}
+
+async function saveConfig() {
+  const keywords = document.getElementById('cfgKeywords').value
+    .split('\n').map(k=>k.trim()).filter(Boolean);
+  const body = {
+    keywords,
+    schedule_minutes: parseInt(document.getElementById('cfgSchedule').value),
+    max_results: parseInt(document.getElementById('cfgMaxResults').value),
+    twitter_token: document.getElementById('cfgTwitter').value,
+    ig_user: document.getElementById('cfgIgUser').value,
+    ig_pass: document.getElementById('cfgIgPass').value,
+  };
+  try {
+    await fetch(API + '/api/config', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    const btn = event.currentTarget;
+    btn.textContent = '✅ 저장됨';
+    setTimeout(() => btn.textContent = '💾 설정 저장', 1500);
+  } catch(e) { alert('저장 실패'); }
+}
+
+async function deleteData(platform) {
+  const label = platform || '전체 데이터';
+  if (!confirm(`${label}를 삭제하시겠습니까?`)) return;
+  await fetch(API + '/api/delete', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({platform})
+  });
+  loadStatus(); loadResults();
+}
+
+// ── Google Sheets 내보내기 ─────────────────────────────────────────────────
+let sheetsUrl = null;
+
+async function exportSheets() {
+  const btn = document.getElementById('sheetsBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinning">⟳</span> 내보내는 중...';
+
+  // 인증 파일 체크
+  try {
+    const r = await fetch(API + '/api/export/sheets', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({platform: currentPlatform, keyword: currentKeyword})
+    });
+    const d = await r.json();
+    btn.innerHTML = '⏳ 처리 중...';
+
+    // 완료될 때까지 폴링 (최대 60초)
+    let attempts = 0;
+    const poll = setInterval(async () => {
+      attempts++;
+      try {
+        const sr = await fetch(API + '/api/export/sheets/status');
+        const sd = await sr.json();
+        if (sd.url) {
+          sheetsUrl = sd.url;
+          clearInterval(poll);
+          btn.disabled = false;
+          btn.innerHTML = '✅ Sheets 저장됨';
+          document.getElementById('sheetsOpenBtn').style.display = 'inline-flex';
+          setTimeout(() => { btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="vertical-align:middle;margin-right:4px"><rect x="3" y="3" width="18" height="18" rx="2" fill="#0F9D58"/><path d="M7 8h10M7 12h10M7 16h6" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>Sheets 저장'; }, 3000);
+        }
+      } catch(e) {}
+      if (attempts > 30) {
+        clearInterval(poll);
+        btn.disabled = false;
+        btn.innerHTML = '⚠ token 설정 필요';
+        alert('Google 인증이 필요합니다.\n\n터미널에서 실행:\npython google_sheets_export.py --setup');
+      }
+    }, 2000);
+  } catch(e) {
+    btn.disabled = false;
+    btn.innerHTML = 'Sheets 저장';
+    alert('서버 오류: ' + e.message);
+  }
+}
+
+function openSheets() {
+  if (sheetsUrl) window.open(sheetsUrl, '_blank');
+  else {
+    fetch(API + '/api/export/sheets/status')
+      .then(r => r.json())
+      .then(d => { if (d.url) window.open(d.url, '_blank'); });
+  }
+}
+
+// ── CSV 내보내기 (숨김 — 폴백용) ────────────────────────────────────────────
+function exportCSV() {
+  const params = new URLSearchParams({
+    platform: currentPlatform, keyword: currentKeyword
+  });
+  window.open(API + '/api/export/csv?' + params, '_blank');
+}
+
+// 기존 시트 URL 로드
+fetch(API + '/api/export/sheets/status').then(r => r.json()).then(d => {
+  if (d.url) {
+    sheetsUrl = d.url;
+    document.getElementById('sheetsOpenBtn').style.display = 'inline-flex';
+  }
+}).catch(() => {});
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s||'').replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadStatus();
+loadResults();
+setInterval(loadStatus, 15000);   // Poll status every 15s
+setInterval(() => {
+  if (!document.hidden) loadResults();
+}, 30000);  // Refresh results every 30s
+</script>
+</body>
+</html>
